@@ -2,6 +2,12 @@ from bisect import bisect_right
 from math import isfinite
 from pathlib import Path
 
+import matplotlib
+import numpy as np
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
 
 def read_input(path: Path) -> tuple[list[float], list[float], float]:
     rows = [line.split() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -58,9 +64,27 @@ def evaluate_spline(
     return i, ((d * t + c) * t + b) * t + a
 
 
+def save_plot(
+        nodes: list[float], values: list[float], coefficients: list[tuple[float, float, float, float]],
+        point: float, value: float, path: Path
+) -> None:
+    fig, ax = plt.subplots(figsize=(9, 5), constrained_layout=True)
+    grid = np.linspace(nodes[0], nodes[-1], 501)
+    ax.plot(grid, [evaluate_spline(nodes, coefficients, x)[1] for x in grid],
+            color="tab:blue", label="Кубический сплайн")
+    ax.scatter(nodes, values, color="0.25", zorder=3, label="Табличные узлы")
+    ax.scatter(point, value, color="tab:orange", marker="D", zorder=4, label=f"S({point:g}) = {value:.6g}")
+    ax.set(title="Натуральный кубический сплайн", xlabel="x", ylabel="y")
+    ax.grid(alpha=0.25)
+    ax.legend()
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
 def main() -> None:
+    directory = Path(__file__).resolve().parent
     try:
-        nodes, values, point = read_input(Path(__file__).with_name("input3.2.txt"))
+        nodes, values, point = read_input(directory / "input3.2.txt")
     except (OSError, ValueError) as error:
         raise SystemExit(f"Ошибка: {error}") from None
 
@@ -77,6 +101,9 @@ def main() -> None:
 
     print(f"\nx* = {point:g} лежит на отрезке [{nodes[interval]:g}; {nodes[interval + 1]:g}].")
     print(f"S({point:g}) = {value:.12f}")
+    plot_path = directory / "spline3.2.png"
+    save_plot(nodes, values, coefficients, point, value, plot_path)
+    print(f"График: {plot_path}")
 
 
 if __name__ == "__main__":

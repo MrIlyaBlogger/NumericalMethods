@@ -1,6 +1,13 @@
 from math import atan, fsum, isclose, isfinite, sqrt
 from pathlib import Path
 
+import matplotlib
+import numpy as np
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+
 
 def f(x: float) -> float:
     return sqrt(x) / (1.0 + 2.0 * x) ** 2
@@ -54,9 +61,54 @@ def runge_romberg(coarse: float, fine: float, step_ratio: float, order: int) -> 
     return fine + correction, abs(correction)
 
 
+def plot_quadratures(axes: list[Axes], a: float, b: float, h: float, n: int) -> None:
+    nodes = np.linspace(a, b, n + 1)
+    values = np.array([f(x) for x in nodes])
+    midpoints = (nodes[:-1] + nodes[1:]) / 2.0
+    heights = [f(x) for x in midpoints]
+
+    grid = np.linspace(a, b, 601)
+    boundary_indices = np.minimum(np.searchsorted(nodes[2::2], grid, side="right") * 2, n - 2)
+    t = (grid - nodes[boundary_indices + 1]) / h
+    left = values[boundary_indices]
+    middle = values[boundary_indices + 1]
+    right = values[boundary_indices + 2]
+    quadratic = middle + (right - left) * t / 2.0 + (left - 2.0 * middle + right) * t ** 2 / 2.0
+
+    axes[0].stairs(heights, nodes, fill=True, color="tab:blue", alpha=0.2)
+    axes[0].stairs(heights, nodes, color="tab:blue")
+    axes[0].scatter(midpoints, heights, color="tab:blue", s=18, zorder=3)
+    axes[1].fill_between(nodes, values, color="tab:blue", alpha=0.2)
+    axes[1].plot(nodes, values, "o-", color="tab:blue", markersize=4)
+    axes[2].fill_between(grid, quadratic, color="tab:blue", alpha=0.2)
+    axes[2].plot(grid, quadratic, color="tab:blue")
+    axes[2].scatter(nodes, values, color="tab:blue", s=18, zorder=3)
+
+    curve = [f(x) for x in grid]
+    for ax in axes:
+        ax.plot(grid, curve, "--", color="0.25", label="Исходная функция")
+        ax.set_ylim(bottom=0)
+        ax.set_xlabel("x")
+        ax.grid(alpha=0.25)
+    axes[0].set_ylabel(f"f(x), h = {h:g}")
+
+
+def save_plot(a: float, b: float, h1: float, h2: float, n1: int, n2: int, path: Path) -> None:
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7), sharex=True, sharey=True, constrained_layout=True)
+    fig.suptitle("Численное интегрирование")
+    for ax, title in zip(axes[0], ("Средние прямоугольники", "Трапеции", "Симпсон")):
+        ax.set_title(title)
+    plot_quadratures(list(axes[0]), a, b, h1, n1)
+    plot_quadratures(list(axes[1]), a, b, h2, n2)
+    axes[0, 0].legend(loc="upper right")
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
 def main() -> None:
+    directory = Path(__file__).resolve().parent
     try:
-        a, b, h1, h2 = read_input(Path(__file__).with_name("input3.5.txt"))
+        a, b, h1, h2 = read_input(directory / "input3.5.txt")
         n1, n2 = subinterval_count(a, b, h1), subinterval_count(a, b, h2)
     except (OSError, ValueError, OverflowError) as error:
         raise SystemExit(f"Ошибка: {error}") from None
@@ -80,6 +132,9 @@ def main() -> None:
         print(f"{name:<24} {order:2d} {coarse:15.12f} {fine:15.12f} {refined:15.12f} "
               f"{estimate:13.6e} {abs(exact - fine):13.6e} {abs(exact - refined):13.6e}")
     print("\nОценка Р–Р относится к результату на мелкой сетке h2.")
+    plot_path = directory / "integration3.5.png"
+    save_plot(a, b, h1, h2, n1, n2, plot_path)
+    print(f"График: {plot_path}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,13 @@
 from math import atan, fsum, isfinite, prod
 from pathlib import Path
 
+import matplotlib
+import numpy as np
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+
 
 def f(x: float) -> float:
     return atan(x) + x
@@ -65,7 +72,7 @@ def format_polynomial(terms: list[tuple[float, list[float]]]) -> str:
     return "".join(parts) or "0"
 
 
-def solve_case(label: str, nodes: list[float], point: float) -> None:
+def solve_case(label: str, nodes: list[float], point: float, ax: Axes | None = None) -> None:
     values = [f(x) for x in nodes]
     lagrange = lagrange_coefficients(nodes, values)
     differences = divided_differences(nodes, values)
@@ -91,17 +98,37 @@ def solve_case(label: str, nodes: list[float], point: float) -> None:
     print(f"N(x*) = {newton_value:.12f}, |f(x*) - N(x*)| = {abs(true_value - newton_value):.12e}")
     print(f"Разность форм в точке x*: {abs(lagrange_value - newton_value):.3e}")
 
+    if ax is not None:
+        grid = np.linspace(min(*nodes, point), max(*nodes, point), 501)
+        ax.plot(grid, [f(x) for x in grid], color="0.25", label="Исходная функция")
+        ax.plot(grid, [evaluate_lagrange(nodes, lagrange, x) for x in grid],
+                color="tab:blue", linewidth=2.5, label="Лагранж")
+        ax.plot(grid, [evaluate_newton(nodes, newton, x) for x in grid],
+                "--", color="tab:orange", label="Ньютон")
+        ax.scatter(nodes, values, color="0.25", zorder=3, label="Узлы")
+        ax.axvline(point, color="0.45", linestyle=":", label=f"x* = {point:g}")
+        ax.set(title=f"Набор {label}", xlabel="x", ylabel="y")
+        ax.grid(alpha=0.25)
+        ax.legend()
+
 
 def main() -> None:
+    directory = Path(__file__).resolve().parent
     try:
-        nodes_a, nodes_b, point = read_input(Path(__file__).with_name("input3.1.txt"))
+        nodes_a, nodes_b, point = read_input(directory / "input3.1.txt")
     except (OSError, ValueError) as error:
         raise SystemExit(f"Ошибка: {error}") from None
 
     print("=== Задание 3.1. Вариант № 21 ===")
     print(f"f(x) = arctg(x) + x, x* = {point:g}")
-    solve_case("а", nodes_a, point)
-    solve_case("б", nodes_b, point)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5), sharey=True, constrained_layout=True)
+    fig.suptitle("Интерполяция Лагранжа и Ньютона")
+    solve_case("а", nodes_a, point, axes[0])
+    solve_case("б", nodes_b, point, axes[1])
+    plot_path = directory / "interpolation3.1.png"
+    fig.savefig(plot_path, dpi=160)
+    plt.close(fig)
+    print(f"\nГрафик: {plot_path}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,12 @@
 from math import isfinite
 from pathlib import Path
 
+import matplotlib
+import numpy as np
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
 
 def read_input(path: Path) -> tuple[list[float], list[float], float]:
     rows = [line.split() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -29,9 +35,32 @@ def differentiate(
     return left_slope, right_slope, first, second
 
 
+def save_plot(
+        nodes: list[float], values: list[float], i: int, first: float, second: float, path: Path
+) -> None:
+    point = nodes[i]
+    grid = np.linspace(nodes[i - 1], nodes[i + 1], 301)
+    t = grid - point
+    tangent = values[i] + first * t
+    quadratic = tangent + second * t ** 2 / 2.0
+
+    fig, ax = plt.subplots(figsize=(9, 5), constrained_layout=True)
+    ax.scatter(nodes, values, facecolors="none", edgecolors="0.3", zorder=3, label="Табличные точки")
+    ax.plot(grid, quadratic, color="tab:blue", label="Парабола по трём узлам")
+    ax.plot(grid, tangent, "--", color="tab:orange", label=f"Касательная, наклон {first:.6g}")
+    ax.scatter(nodes[i - 1:i + 2], values[i - 1:i + 2], color="tab:blue", zorder=4, label="Выбранные узлы")
+    ax.scatter(point, values[i], color="tab:orange", marker="D", zorder=5, label=f"x* = {point:g}")
+    ax.set(title=f"Численное дифференцирование: f″({point:g}) ≈ {second:.6g}", xlabel="x", ylabel="y")
+    ax.grid(alpha=0.25)
+    ax.legend()
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
 def main() -> None:
+    directory = Path(__file__).resolve().parent
     try:
-        nodes, values, point = read_input(Path(__file__).with_name("input3.4.txt"))
+        nodes, values, point = read_input(directory / "input3.4.txt")
     except (OSError, ValueError) as error:
         raise SystemExit(f"Ошибка: {error}") from None
 
@@ -45,6 +74,9 @@ def main() -> None:
     print(f"Правая разностная оценка f'(x*): {right_slope:.10f}")
     print(f"Первая производная  f'({point:g})  ≈ {first:.10f}")
     print(f"Вторая производная  f''({point:g}) ≈ {second:.10f}")
+    plot_path = directory / "differentiation3.4.png"
+    save_plot(nodes, values, i, first, second, plot_path)
+    print(f"График: {plot_path}")
 
 
 if __name__ == "__main__":
