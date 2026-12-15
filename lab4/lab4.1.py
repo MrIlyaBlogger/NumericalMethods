@@ -104,8 +104,11 @@ def print_results(
 
 
 def main() -> None:
+    from ode_plots import save_solution_plot
+
+    directory = Path(__file__).resolve().parent
     try:
-        step = read_step(Path(__file__).with_name("input4.1.txt"))
+        step = read_step(directory / "input4.1.txt")
         grid = make_grid(step)
         h = (B - A) / (len(grid) - 1)
         fine_grid = make_grid(h / 2.0)
@@ -123,8 +126,16 @@ def main() -> None:
         ("Рунге–Кутта", 4, runge_kutta),
         ("Адамс–Башфорт", 4, adams_bashforth),
     ]
+    plot_results = []
     for name, order, method in methods:
-        print_results(name, order, grid, method(grid, h), method(fine_grid, h / 2.0))
+        coarse = method(grid, h)
+        fine = method(fine_grid, h / 2.0)
+        print_results(name, order, grid, coarse, fine)
+        plot_results.append((name, [y for y, _ in coarse], [y for y, _ in fine]))
+
+    plot_path = directory / "cauchy4.1.png"
+    save_solution_plot("Задача Коши · вариант 21", grid, fine_grid, h, exact_solution, plot_results, plot_path)
+    print(f"\nГрафик: {plot_path}")
 
 
 if __name__ == "__main__":

@@ -132,8 +132,11 @@ def print_results(name: str, order: int, grid: list[float], coarse: list[float],
 
 
 def main() -> None:
+    from ode_plots import save_solution_plot
+
+    directory = Path(__file__).resolve().parent
     try:
-        step = read_step(Path(__file__).with_name("input4.2.txt"))
+        step = read_step(directory / "input4.2.txt")
         grid = make_grid(step)
         h = (RIGHT - LEFT) / (len(grid) - 1)
         fine_grid = make_grid(h / 2.0)
@@ -152,6 +155,14 @@ def main() -> None:
 
     print_results("Метод стрельбы с Рунге–Куттой", 4, grid, shooting_coarse, shooting_fine)
     print_results("Конечно-разностный метод", 2, grid, difference_coarse, difference_fine)
+
+    plot_results = [
+        ("Стрельба с Рунге–Куттой", shooting_coarse, shooting_fine),
+        ("Конечные разности", difference_coarse, difference_fine),
+    ]
+    plot_path = directory / "boundary4.2.png"
+    save_solution_plot("Краевая задача · вариант 21", grid, fine_grid, h, exact_solution, plot_results, plot_path)
+    print(f"\nГрафик: {plot_path}")
 
 
 if __name__ == "__main__":
